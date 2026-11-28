@@ -1,0 +1,23 @@
+CSIT5760 — EquipmentDepositEscrow deployment record
+==================================================
+
+Contract name                 : EquipmentDepositEscrow
+Network                       : sepolia
+Chain ID                      : 11155111
+Contract address              : 0x3A8F7a30430F14b0A4687709ABD5E1B8Bf091d9F
+Deployer address              : 0xc44527c1020bFc6c05496F4f554Bb9e286dF3aBC
+Deployment transaction hash   : 0xd36f95b361828cf93f506f908f8ce5ba4d9032f32c64aef1ec361d7f1bf9adde
+Deployment block number       : 12223914
+Deployment block timestamp    : 2026-11-27T14:36:00.000Z
+Gas used for deployment       : 10859151
+Base fee at deployment        : 0.000000015 gwei
+Deployed bytecode size        : 6745 bytes
+
+Compiler version              : 0.8.35
+Optimizer enabled             : true
+Optimizer runs                : 200
+EVM version                   : cancun
+OpenZeppelin Contracts        : 5.7.0
+Hardhat                       : 2.29.2
+
+Etherscan URL                 : https://sepolia.etherscan.io/address/0x3A8F7a30430F14b0A4687709ABD5E1B8Bf091d9F

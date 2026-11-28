@@ -1,0 +1,71 @@
+/private/tmp/slither-venv/lib/python3.9/site-packages/urllib3/__init__.py:35: NotOpenSSLWarning: urllib3 v2 only supports OpenSSL 1.1.1+, currently the 'ssl' module is compiled with 'LibreSSL 2.8.3'. See: https://github.com/urllib3/urllib3/issues/3020
+  warnings.warn(
+'npx hardhat clean' running (wd: equipment-loan-escrow)
+'npx hardhat clean --global' running (wd: equipment-loan-escrow)
+Problem executing hardhat: ◇ injected env (3) from .env
+◇ injected env (0) from .env
+
+'npx hardhat compile --force' running (wd: equipment-loan-escrow)
+INFO:Detectors:
+Detector: suicidal
+ForcedEtherSender.forceSend(address) (contracts/mocks/TestReceivers.sol#90-92) allows anyone to destruct the contract
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#suicidal
+INFO:Detectors:
+Detector: reentrancy-benign
+Reentrancy in ReentrantBorrower.attemptWithdraw() (contracts/mocks/TestReceivers.sol#32-36):
+	External calls:
+	- escrow.withdraw(loanId) (contracts/mocks/TestReceivers.sol#34)
+	State variables written after the call(s):
+	- _attacking = false (contracts/mocks/TestReceivers.sol#35)
+Reentrancy in ReentrantBorrower.receive() (contracts/mocks/TestReceivers.sol#38-46):
+	External calls:
+	- escrow.withdraw(loanId) (contracts/mocks/TestReceivers.sol#41-44)
+	State variables written after the call(s):
+	- reentryReverted = true (contracts/mocks/TestReceivers.sol#43)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#reentrancy-vulnerabilities-2
+INFO:Detectors:
+Detector: timestamp
+EquipmentDepositEscrow.acceptRefereeRole(uint256) (contracts/EquipmentDepositEscrow.sol#133-142) uses timestamp for comparisons
+	Dangerous comparisons:
+	- block.timestamp >= loan.fundBy (contracts/EquipmentDepositEscrow.sol#138)
+EquipmentDepositEscrow.fundLoan(uint256) (contracts/EquipmentDepositEscrow.sol#148-160) uses timestamp for comparisons
+	Dangerous comparisons:
+	- block.timestamp >= loan.fundBy (contracts/EquipmentDepositEscrow.sol#153)
+EquipmentDepositEscrow.reportReturn(uint256) (contracts/EquipmentDepositEscrow.sol#167-175) uses timestamp for comparisons
+	Dangerous comparisons:
+	- block.timestamp >= loan.reportBy (contracts/EquipmentDepositEscrow.sol#171)
+EquipmentDepositEscrow.confirmReturn(uint256) (contracts/EquipmentDepositEscrow.sol#181-193) uses timestamp for comparisons
+	Dangerous comparisons:
+	- block.timestamp >= loan.challengeBy (contracts/EquipmentDepositEscrow.sol#185)
+EquipmentDepositEscrow.openDispute(uint256) (contracts/EquipmentDepositEscrow.sol#196-204) uses timestamp for comparisons
+	Dangerous comparisons:
+	- block.timestamp >= loan.challengeBy (contracts/EquipmentDepositEscrow.sol#200)
+EquipmentDepositEscrow.ruleDispute(uint256,uint16) (contracts/EquipmentDepositEscrow.sol#216-232) uses timestamp for comparisons
+	Dangerous comparisons:
+	- block.timestamp >= loan.ruleBy (contracts/EquipmentDepositEscrow.sol#220)
+EquipmentDepositEscrow.finalizeTimeout(uint256) (contracts/EquipmentDepositEscrow.sol#252-288) uses timestamp for comparisons
+	Dangerous comparisons:
+	- block.timestamp < loan.fundBy (contracts/EquipmentDepositEscrow.sol#263)
+	- block.timestamp < loan.reportBy (contracts/EquipmentDepositEscrow.sol#270)
+	- block.timestamp < loan.challengeBy (contracts/EquipmentDepositEscrow.sol#273)
+	- block.timestamp < loan.ruleBy (contracts/EquipmentDepositEscrow.sol#276)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#block-timestamp
+INFO:Detectors:
+Detector: pragma
+2 different versions of Solidity are used:
+	- Version constraint ^0.8.20 is used by:
+		-^0.8.20 (node_modules/@openzeppelin/contracts/utils/ReentrancyGuard.sol#4)
+		-^0.8.20 (node_modules/@openzeppelin/contracts/utils/StorageSlot.sol#5)
+	- Version constraint 0.8.35 is used by:
+		-0.8.35 (contracts/EquipmentDepositEscrow.sol#2)
+		-0.8.35 (contracts/base/PullPaymentVault.sol#2)
+		-0.8.35 (contracts/interfaces/IEquipmentDepositEscrow.sol#2)
+		-0.8.35 (contracts/libraries/EscrowMath.sol#2)
+		-0.8.35 (contracts/mocks/TestReceivers.sol#2)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#different-pragma-directives-are-used
+INFO:Detectors:
+Detector: low-level-calls
+Low level call in PullPaymentVault.withdraw(uint256) (contracts/base/PullPaymentVault.sol#40-53):
+	- (success,None) = address(msg.sender).call{value: amount}() (contracts/base/PullPaymentVault.sol#49)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#low-level-calls
+INFO:Slither:. analyzed (9 contracts with 100 detectors), 12 result(s) found

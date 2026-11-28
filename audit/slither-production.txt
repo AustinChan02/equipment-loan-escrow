@@ -1,0 +1,49 @@
+/private/tmp/slither-venv/lib/python3.9/site-packages/urllib3/__init__.py:35: NotOpenSSLWarning: urllib3 v2 only supports OpenSSL 1.1.1+, currently the 'ssl' module is compiled with 'LibreSSL 2.8.3'. See: https://github.com/urllib3/urllib3/issues/3020
+  warnings.warn(
+'npx hardhat clean' running (wd: /Users/jieming/Documents/HKUST/SEM1/CSIT5760/individual_project/equipment-loan-escrow)
+'npx hardhat clean --global' running (wd: /Users/jieming/Documents/HKUST/SEM1/CSIT5760/individual_project/equipment-loan-escrow)
+Problem executing hardhat: ◇ injected env (3) from .env
+◇ injected env (0) from .env
+
+'npx hardhat compile --force' running (wd: /Users/jieming/Documents/HKUST/SEM1/CSIT5760/individual_project/equipment-loan-escrow)
+INFO:Detectors:
+Detector: uninitialized-local
+EquipmentDepositEscrow.finalizeTimeout(uint256).lenderCredit (contracts/EquipmentDepositEscrow.sol#400) is a local variable never initialized
+EquipmentDepositEscrow.finalizeTimeout(uint256).borrowerCredit (contracts/EquipmentDepositEscrow.sol#399) is a local variable never initialized
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#uninitialized-local-variables
+INFO:Detectors:
+Detector: timestamp
+EquipmentDepositEscrow.createOffer(bytes32,address,address,uint96,uint40,uint40,uint40,uint40,uint16) (contracts/EquipmentDepositEscrow.sol#205-267) uses timestamp for comparisons
+	Dangerous comparisons:
+	- fundBy <= block.timestamp (contracts/EquipmentDepositEscrow.sol#224)
+EquipmentDepositEscrow.acceptRefereeRole(uint256) (contracts/EquipmentDepositEscrow.sol#275-284) uses timestamp for comparisons
+	Dangerous comparisons:
+	- block.timestamp >= loan.fundBy (contracts/EquipmentDepositEscrow.sol#280)
+EquipmentDepositEscrow.fundLoan(uint256) (contracts/EquipmentDepositEscrow.sol#290-302) uses timestamp for comparisons
+	Dangerous comparisons:
+	- block.timestamp >= loan.fundBy (contracts/EquipmentDepositEscrow.sol#295)
+EquipmentDepositEscrow.reportReturn(uint256) (contracts/EquipmentDepositEscrow.sol#309-317) uses timestamp for comparisons
+	Dangerous comparisons:
+	- block.timestamp >= loan.reportBy (contracts/EquipmentDepositEscrow.sol#313)
+EquipmentDepositEscrow.confirmReturn(uint256) (contracts/EquipmentDepositEscrow.sol#323-335) uses timestamp for comparisons
+	Dangerous comparisons:
+	- block.timestamp >= loan.challengeBy (contracts/EquipmentDepositEscrow.sol#327)
+EquipmentDepositEscrow.openDispute(uint256) (contracts/EquipmentDepositEscrow.sol#338-346) uses timestamp for comparisons
+	Dangerous comparisons:
+	- block.timestamp >= loan.challengeBy (contracts/EquipmentDepositEscrow.sol#342)
+EquipmentDepositEscrow.ruleDispute(uint256,uint16) (contracts/EquipmentDepositEscrow.sol#358-374) uses timestamp for comparisons
+	Dangerous comparisons:
+	- block.timestamp >= loan.ruleBy (contracts/EquipmentDepositEscrow.sol#362)
+EquipmentDepositEscrow.finalizeTimeout(uint256) (contracts/EquipmentDepositEscrow.sol#395-429) uses timestamp for comparisons
+	Dangerous comparisons:
+	- block.timestamp < loan.fundBy (contracts/EquipmentDepositEscrow.sol#403)
+	- block.timestamp < loan.reportBy (contracts/EquipmentDepositEscrow.sol#410)
+	- block.timestamp < loan.challengeBy (contracts/EquipmentDepositEscrow.sol#413)
+	- block.timestamp < loan.ruleBy (contracts/EquipmentDepositEscrow.sol#416)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#block-timestamp
+INFO:Detectors:
+Detector: low-level-calls
+Low level call in EquipmentDepositEscrow.withdraw(uint256) (contracts/EquipmentDepositEscrow.sol#444-457):
+	- (success,None) = address(msg.sender).call{value: amount}() (contracts/EquipmentDepositEscrow.sol#453)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#low-level-calls
+INFO:Slither:. analyzed (6 contracts with 100 detectors), 11 result(s) found
