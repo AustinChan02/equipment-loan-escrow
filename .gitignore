@@ -8,12 +8,5 @@ typechain-types/
 coverage/
 coverage.json
 gasReporterOutput.json
-NEXT-STEPS.md
-report/_pass1.docx
-report/__pycache__/
-*.pyc
 *.log
 .DS_Store
-intro/
-proposal/
-submit/

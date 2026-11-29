@@ -1,11 +1,4 @@
-/**
- * Deploys EquipmentDepositEscrow and records everything the report needs:
- * network, chain id, address, transaction hash, block number, deployer,
- * compiler settings and timestamp.
- *
- * Usage:
- *   npx hardhat run scripts/deploy.js --network sepolia
- */
+// Deploy EquipmentDepositEscrow and record deployment metadata.
 const fs = require("fs");
 const path = require("path");
 const hre = require("hardhat");

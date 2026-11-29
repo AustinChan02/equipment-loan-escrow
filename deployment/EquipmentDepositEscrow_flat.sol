@@ -275,40 +275,19 @@ abstract contract ReentrancyGuard {
 // Original license: SPDX_License_Identifier: MIT
 pragma solidity 0.8.35;
 
-/**
- * @title  IEquipmentDepositEscrow
- * @author CHEN, Jieming (21323716) — CSIT5760 individual project
- *
- * @notice Public interface, data structures, events, and custom errors for the
- *         multi-loan equipment deposit escrow system.
- * @dev    Separating the interface from the implementation allows off-chain
- *         clients, integration tests, and future contracts to bind against a
- *         stable ABI without importing storage internals.
- */
 interface IEquipmentDepositEscrow {
-    /* ------------------------------------------------------------------ */
-    /*                          Type definitions                          */
-    /* ------------------------------------------------------------------ */
-
-    /// @notice Lifecycle of one loan. `None` is the sentinel for unknown ids.
+    // Lifecycle states for a loan; None acts as a sentinel for unknown IDs.
     enum Status {
-        None, // 0 — never stored / unknown loan
-        Offered, // 1 — terms published, waiting for referee consent and funding
-        Funded, // 2 — deposit is held by the contract
-        ReturnReported, // 3 — borrower reported the return, lender may react
-        Disputed, // 4 — lender challenged the return, awaiting the referee
-        Settled, // 5 — credits assigned, terminal
-        Expired // 6 — never funded, terminal, no credits
+        None,
+        Offered,
+        Funded,
+        ReturnReported,
+        Disputed,
+        Settled,
+        Expired
     }
 
-    /**
-     * @notice Complete record of one loan.
-     * @dev    Packed into four 32-byte storage slots:
-     *         slot 0: lender (20) + deposit (12)
-     *         slot 1: borrower (20) + fundBy (5) + reportBy (5) + status (1) + refereeAccepted (1)
-     *         slot 2: referee (20) + challengeBy (5) + ruleBy (5) + fallbackBps (2)
-     *         slot 3: itemId (32)
-     */
+    // Packed into 4 storage slots; fallbackBps is the borrower's share (in bps) on ruling timeout.
     struct Loan {
         address lender;
         uint96 deposit;
@@ -323,10 +302,6 @@ interface IEquipmentDepositEscrow {
         uint16 fallbackBps;
         bytes32 itemId;
     }
-
-    /* ------------------------------------------------------------------ */
-    /*                               Events                               */
-    /* ------------------------------------------------------------------ */
 
     event LoanCreated(
         uint256 indexed loanId,
@@ -346,8 +321,6 @@ interface IEquipmentDepositEscrow {
     event ReturnReported(uint256 indexed loanId, address indexed borrower);
     event ReturnConfirmed(uint256 indexed loanId, address indexed lender, uint256 borrowerCredit);
     event DisputeOpened(uint256 indexed loanId, address indexed lender);
-
-    /// @notice Emitted whenever settlement required a referee decision.
     event DisputeResolved(
         uint256 indexed loanId,
         address indexed referee,
@@ -355,11 +328,7 @@ interface IEquipmentDepositEscrow {
         uint256 borrowerCredit,
         uint256 lenderCredit
     );
-
-    /// @notice Emitted when an unfunded offer passes `fundBy`. No credit is created.
     event LoanExpired(uint256 indexed loanId, address indexed triggeredBy);
-
-    /// @notice Emitted when a funded loan is settled by a timeout rule.
     event TimeoutSettled(
         uint256 indexed loanId,
         Status priorStatus,
@@ -367,24 +336,14 @@ interface IEquipmentDepositEscrow {
         uint256 borrowerCredit,
         uint256 lenderCredit
     );
-
-    /// @notice Uniform settlement log, emitted on every funded settlement path.
     event LoanSettled(
         uint256 indexed loanId,
         Status priorStatus,
         uint256 borrowerCredit,
         uint256 lenderCredit
     );
-
-    /// @notice Emitted for every non-zero credit assigned by a settlement.
     event CreditIssued(uint256 indexed loanId, address indexed account, uint256 amount);
-
-    /// @notice Emitted on a successful pull payment.
     event Withdrawal(uint256 indexed loanId, address indexed account, uint256 amount);
-
-    /* ------------------------------------------------------------------ */
-    /*                           Custom errors                            */
-    /* ------------------------------------------------------------------ */
 
     error UnknownLoan(uint256 loanId);
     error ZeroAddress();
@@ -404,10 +363,6 @@ interface IEquipmentDepositEscrow {
     error TimeoutNotAvailable(uint256 loanId);
     error NothingToWithdraw();
     error TransferFailed();
-
-    /* ------------------------------------------------------------------ */
-    /*                         External functions                         */
-    /* ------------------------------------------------------------------ */
 
     function createOffer(
         bytes32 itemId,
@@ -437,10 +392,6 @@ interface IEquipmentDepositEscrow {
 
     function withdraw(uint256 loanId) external;
 
-    /* ------------------------------------------------------------------ */
-    /*                               Views                                */
-    /* ------------------------------------------------------------------ */
-
     function getLoan(uint256 loanId) external view returns (Loan memory);
 
     function creditOf(uint256 loanId, address account) external view returns (uint256);
@@ -459,65 +410,36 @@ interface IEquipmentDepositEscrow {
 pragma solidity 0.8.35;
 
 
-/**
- * @title  PullPaymentVault
- * @author CHEN, Jieming (21323716) — CSIT5760 individual project
- *
- * @notice Abstract ETH custody and pull-payment ledger isolated per (loanId, account).
- * @dev    Encapsulates all Ether outflows and accounting state (`totalEscrowed`,
- *         `_credits`) separately from the loan lifecycle state machine.
- *
- *         Funds accounting invariant, maintained across every state transition:
- *         `address(this).balance == totalEscrowed`, where `totalEscrowed` is
- *         increased on funding via {_recordDeposit} and decreased on withdrawal
- *         in {withdraw}. The contract deliberately defines no `receive` or
- *         `fallback`, so plain transfers revert; even if Ether is force-sent
- *         (e.g. via `selfdestruct`), per-loan payouts remain exact because
- *         {withdraw} reads only `_credits`, never `address(this).balance`.
- */
+// Isolated per-loan ETH custody and pull-payment ledger.
 abstract contract PullPaymentVault is ReentrancyGuard, IEquipmentDepositEscrow {
-    /// @notice Total wei accounted for by unsettled loans and unwithdrawn credits.
+    // Total wei currently held for active loans and unclaimed credits.
     uint256 public override totalEscrowed;
 
-    /// @dev loanId => account => claimable wei. Nested on purpose: the same
-    ///      account can participate in many loans without its claims merging.
+    // Claimable wei isolated by (loanId, account).
     mapping(uint256 loanId => mapping(address account => uint256)) private _credits;
 
-    /**
-     * @notice Withdraw the caller's credit for one loan.
-     * @dev    Checks-effects-interactions: the credit is zeroed and the
-     *         accounted total is reduced *before* the external call, so a
-     *         reentrant call sees a zero balance. `nonReentrant` provides an
-     *         independent second defence. A failed transfer reverts the entire
-     *         call, preserving the credit so the claimant can retry without
-     *         blocking any other claimant.
-     */
+    // Pulls the caller's credit for a loan (CEI + nonReentrant).
     function withdraw(uint256 loanId) external override nonReentrant {
         uint256 amount = _credits[loanId][msg.sender];
         if (amount == 0) revert NothingToWithdraw();
 
-        // --- effects ----------------------------------------------------------
         _credits[loanId][msg.sender] = 0;
         totalEscrowed -= amount;
 
-        // --- interactions -----------------------------------------------------
         (bool success,) = payable(msg.sender).call{value: amount}("");
         if (!success) revert TransferFailed();
 
         emit Withdrawal(loanId, msg.sender, amount);
     }
 
-    /// @notice Withdrawable wei that `account` holds for `loanId`.
     function creditOf(uint256 loanId, address account) external view override returns (uint256) {
         return _credits[loanId][account];
     }
 
-    /// @dev Records newly escrowed Ether when a loan is funded.
     function _recordDeposit(uint256 amount) internal {
         totalEscrowed += amount;
     }
 
-    /// @dev Adds a credit and emits the audit event. Zero credits emit nothing.
     function _credit(uint256 loanId, address account, uint256 amount) internal {
         if (amount == 0) return;
         _credits[loanId][account] += amount;
@@ -531,31 +453,12 @@ abstract contract PullPaymentVault is ReentrancyGuard, IEquipmentDepositEscrow {
 // Original license: SPDX_License_Identifier: MIT
 pragma solidity 0.8.35;
 
-/**
- * @title  EscrowMath
- * @author CHEN, Jieming (21323716) — CSIT5760 individual project
- *
- * @notice Pure validation and basis-point split helpers for {EquipmentDepositEscrow}.
- * @dev    Every function in this library is `internal pure`, so the compiler
- *         inlines it directly into the calling contract bytecode. No external
- *         library deployment or bytecode linking is required, and runtime gas
- *         is identical to inline code while keeping validation and arithmetic
- *         isolated in a single auditable unit.
- */
+// Internal validation and basis-point split helpers (inlined at compile time).
 library EscrowMath {
-    /// @notice Denominator for the borrower-share basis points (100.00 %).
     uint16 internal constant BPS_DENOMINATOR = 10_000;
-
-    /// @notice Smallest gap allowed between two consecutive phase deadlines.
-    /// @dev    Guarantees every actor a non-degenerate reaction window.
     uint40 internal constant MIN_PHASE_INTERVAL = 1 hours;
 
-    /**
-     * @notice Validates all terms of a newly created loan offer.
-     * @dev    Checks are ordered so that each violation raises the most
-     *         specific custom error (e.g. inverted deadlines raise
-     *         {InvalidDeadlineOrder} before spacing is tested).
-     */
+    // Validates participants, deposit, fallback share, and deadline ordering/spacing.
     function validateOfferTerms(
         bytes32 itemId,
         address lender,
@@ -595,13 +498,7 @@ library EscrowMath {
         }
     }
 
-    /**
-     * @notice Splits `deposit` between borrower and lender using basis points.
-     * @dev    The borrower share rounds down and the lender receives the exact
-     *         remainder, guaranteeing `borrowerCredit + lenderCredit == deposit`
-     *         with zero stranded dust. Cannot overflow because `deposit` fits
-     *         in `uint96` (< 2^96) and `borrowerShareBps <= 10_000`.
-     */
+    // Splits deposit using bps; borrower share rounds down and lender gets the remainder (no dust).
     function computeSplit(
         uint256 deposit,
         uint16 borrowerShareBps
@@ -618,70 +515,17 @@ library EscrowMath {
 pragma solidity 0.8.35;
 
 
-/**
- * @title  EquipmentDepositEscrow
- * @author CHEN, Jieming (21323716) — CSIT5760 individual project
- *
- * @notice A multi-loan escrow for refundable equipment deposits between two
- *         student societies. One deployment holds any number of independent
- *         loans. For every loan the lender posts the terms, a mutually agreed
- *         referee consents to arbitrate, and the borrower deposits the exact
- *         amount before the funding deadline.
- *
- *         Every phase has an explicit cutoff. Actors may call the phase
- *         function strictly before its cutoff; at or after the cutoff *any*
- *         account may call {finalizeTimeout}, which applies a rule fixed at
- *         offer creation. That asymmetry is what makes settlement reachable
- *         even when one party stops responding.
- *
- *         Settlement never pushes Ether. Each settlement only *credits* the
- *         recipients via {PullPaymentVault}, and each recipient later pulls
- *         its own credit through {withdraw}.
- *
- * @dev    Modular architecture (single deployed contract):
- *         - {IEquipmentDepositEscrow} : public types, events, errors, ABI
- *         - {EscrowMath}              : pure internal validation & split math
- *         - {PullPaymentVault}        : ETH custody, accounting & pull payouts
- *         - {EquipmentDepositEscrow}  : per-loan lifecycle state machine
- */
+// Multi-loan escrow managing refundable equipment deposits with deadline-enforced timeouts.
 contract EquipmentDepositEscrow is PullPaymentVault {
-    /* ------------------------------------------------------------------ */
-    /*                             Constants                              */
-    /* ------------------------------------------------------------------ */
-
-    /// @notice Denominator for the borrower-share basis points (100.00 %).
     uint16 public constant BPS_DENOMINATOR = EscrowMath.BPS_DENOMINATOR;
-
-    /// @notice Smallest gap allowed between two consecutive phase deadlines.
     uint40 public constant MIN_PHASE_INTERVAL = EscrowMath.MIN_PHASE_INTERVAL;
 
-    /* ------------------------------------------------------------------ */
-    /*                              Storage                               */
-    /* ------------------------------------------------------------------ */
-
-    /// @notice Id that the next {createOffer} call will receive. Ids start at 1.
+    // Next sequential loan ID (starts at 1).
     uint256 public override nextLoanId = 1;
 
-    /// @dev loanId => loan record.
     mapping(uint256 loanId => Loan) private _loans;
 
-    /* ------------------------------------------------------------------ */
-    /*                        Phase 1 — publish terms                     */
-    /* ------------------------------------------------------------------ */
-
-    /**
-     * @notice Publish a new loan offer. `msg.sender` becomes the lender.
-     * @param itemId      Non-zero synthetic identifier of the equipment.
-     * @param borrower    The borrowing society's wallet; must differ from the lender and referee.
-     * @param referee     The neutral wallet that must consent before funding.
-     * @param deposit     Exact wei the borrower must escrow.
-     * @param fundBy      Instant by which funding must happen.
-     * @param reportBy    Instant by which the borrower must report the return.
-     * @param challengeBy Instant by which the lender must confirm or dispute the reported return.
-     * @param ruleBy      Instant by which the referee must rule on an open dispute.
-     * @param fallbackBps Borrower share used if the ruling deadline passes, in basis points.
-     * @return loanId     Sequential id of the created loan.
-     */
+    // Creates a new loan offer with msg.sender as the lender.
     function createOffer(
         bytes32 itemId,
         address borrower,
@@ -738,12 +582,7 @@ contract EquipmentDepositEscrow is PullPaymentVault {
         );
     }
 
-    /**
-     * @notice Referee consent. Must happen before `fundBy`, otherwise the offer
-     *         can no longer become fundable and will expire instead.
-     * @dev    Consent is a distinct on-chain step so the borrower cannot lock
-     *         a deposit into a loan that has no one to arbitrate it later.
-     */
+    // Referee must consent before fundBy so the borrower never locks funds without an arbitrator.
     function acceptRefereeRole(uint256 loanId) external override {
         Loan storage loan = _loan(loanId);
         if (msg.sender != loan.referee) revert UnauthorizedCaller(msg.sender);
@@ -755,10 +594,7 @@ contract EquipmentDepositEscrow is PullPaymentVault {
         emit RefereeAccepted(loanId, msg.sender);
     }
 
-    /**
-     * @notice Borrower escrows the exact deposit. Only possible after the
-     *         referee consented and strictly before `fundBy`.
-     */
+    // Borrower escrows the exact deposit after referee consent and before fundBy.
     function fundLoan(uint256 loanId) external payable override {
         Loan storage loan = _loan(loanId);
         if (msg.sender != loan.borrower) revert UnauthorizedCaller(msg.sender);
@@ -773,11 +609,7 @@ contract EquipmentDepositEscrow is PullPaymentVault {
         emit LoanFunded(loanId, msg.sender, msg.value);
     }
 
-    /* ------------------------------------------------------------------ */
-    /*                    Phase 2 — return and reaction                   */
-    /* ------------------------------------------------------------------ */
-
-    /// @notice Borrower reports that the equipment came back, before `reportBy`.
+    // Borrower marks the equipment as returned before reportBy.
     function reportReturn(uint256 loanId) external override {
         Loan storage loan = _loan(loanId);
         if (msg.sender != loan.borrower) revert UnauthorizedCaller(msg.sender);
@@ -788,10 +620,7 @@ contract EquipmentDepositEscrow is PullPaymentVault {
         emit ReturnReported(loanId, msg.sender);
     }
 
-    /**
-     * @notice Lender accepts the return and refunds the deposit in full.
-     * @dev    Credits the borrower; the borrower pulls the Ether via {withdraw}.
-     */
+    // Lender accepts the return before challengeBy and credits the full deposit to the borrower.
     function confirmReturn(uint256 loanId) external override {
         Loan storage loan = _loan(loanId);
         if (msg.sender != loan.lender) revert UnauthorizedCaller(msg.sender);
@@ -806,7 +635,7 @@ contract EquipmentDepositEscrow is PullPaymentVault {
         emit LoanSettled(loanId, Status.ReturnReported, borrowerCredit, 0);
     }
 
-    /// @notice Lender contests the reported return before `challengeBy`.
+    // Lender challenges the reported return before challengeBy to escalate to the referee.
     function openDispute(uint256 loanId) external override {
         Loan storage loan = _loan(loanId);
         if (msg.sender != loan.lender) revert UnauthorizedCaller(msg.sender);
@@ -817,16 +646,7 @@ contract EquipmentDepositEscrow is PullPaymentVault {
         emit DisputeOpened(loanId, msg.sender);
     }
 
-    /* ------------------------------------------------------------------ */
-    /*                     Phase 3 — referee decision                     */
-    /* ------------------------------------------------------------------ */
-
-    /**
-     * @notice Referee splits a disputed deposit, strictly before `ruleBy`.
-     * @param borrowerShareBps Share credited to the borrower; the lender is
-     *        credited with the remainder so the two credits always sum to the
-     *        deposit and no dust is stranded.
-     */
+    // Referee splits a disputed deposit before ruleBy using borrowerShareBps.
     function ruleDispute(uint256 loanId, uint16 borrowerShareBps) external override {
         Loan storage loan = _loan(loanId);
         if (msg.sender != loan.referee) revert UnauthorizedCaller(msg.sender);
@@ -845,31 +665,11 @@ contract EquipmentDepositEscrow is PullPaymentVault {
         emit LoanSettled(loanId, Status.Disputed, borrowerCredit, lenderCredit);
     }
 
-    /* ------------------------------------------------------------------ */
-    /*                       Phase 4 — timeout rules                      */
-    /* ------------------------------------------------------------------ */
-
-    /**
-     * @notice Apply the settlement rule that a missed deadline implies.
-     *
-     * @dev    Permissionless on purpose: nobody has to depend on a counterparty
-     *         to move the loan forward. Once a loan is `Settled` or `Expired`,
-     *         any further call reverts so a loan can never be settled twice.
-     *
-     *         | status at call      | precondition      | outcome                        |
-     *         |---------------------|-------------------|--------------------------------|
-     *         | Offered             | ts >= fundBy      | Expired, zero credits          |
-     *         | Funded              | ts >= reportBy    | full deposit to lender         |
-     *         | ReturnReported      | ts >= challengeBy | full deposit to borrower       |
-     *         | Disputed            | ts >= ruleBy      | split by fallbackBps           |
-     */
+    // Permissionless timeout settlement once the active phase deadline has elapsed.
     function finalizeTimeout(uint256 loanId) external override {
         Loan storage loan = _loan(loanId);
         Status priorStatus = loan.status;
         uint256 deposit = loan.deposit;
-        // Both credits are initialised explicitly: a timeout rule that assigns
-        // the whole deposit to one party leaves the other credit at zero, and
-        // {_credit} treats a zero amount as "no credit" rather than paying 0 wei.
         uint256 borrowerCredit = 0;
         uint256 lenderCredit = 0;
 
@@ -882,10 +682,10 @@ contract EquipmentDepositEscrow is PullPaymentVault {
 
         if (priorStatus == Status.Funded) {
             if (block.timestamp < loan.reportBy) revert TimeoutNotAvailable(loanId);
-            lenderCredit = deposit; // no timely return report: lender keeps the deposit
+            lenderCredit = deposit;
         } else if (priorStatus == Status.ReturnReported) {
             if (block.timestamp < loan.challengeBy) revert TimeoutNotAvailable(loanId);
-            borrowerCredit = deposit; // lender stayed silent: borrower is refunded
+            borrowerCredit = deposit;
         } else if (priorStatus == Status.Disputed) {
             if (block.timestamp < loan.ruleBy) revert TimeoutNotAvailable(loanId);
             (borrowerCredit, lenderCredit) = EscrowMath.computeSplit(deposit, loan.fallbackBps);
@@ -901,27 +701,19 @@ contract EquipmentDepositEscrow is PullPaymentVault {
         emit LoanSettled(loanId, priorStatus, borrowerCredit, lenderCredit);
     }
 
-    /* ------------------------------------------------------------------ */
-    /*                          Views and helpers                         */
-    /* ------------------------------------------------------------------ */
-
-    /// @notice Full record of `loanId`; reverts for an unknown id.
     function getLoan(uint256 loanId) external view override returns (Loan memory) {
         return _loan(loanId);
     }
 
-    /// @notice Current lifecycle state of `loanId`.
     function statusOf(uint256 loanId) external view override returns (Status) {
         return _loan(loanId).status;
     }
 
-    /// @dev Loads a loan and rejects unknown ids (lender is never the zero address).
     function _loan(uint256 loanId) private view returns (Loan storage loan) {
         loan = _loans[loanId];
         if (loan.lender == address(0)) revert UnknownLoan(loanId);
     }
 
-    /// @dev Rejects calls made from the wrong lifecycle state.
     function _requireStatus(uint256 loanId, Loan storage loan, Status expected) private view {
         if (loan.status != expected) revert InvalidLoanState(loanId, loan.status);
     }

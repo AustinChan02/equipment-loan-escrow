@@ -1,10 +1,4 @@
-/**
- * Verifies the deployed contract on Etherscan using the exact settings from
- * hardhat.config.js (solc 0.8.35, optimizer 200 runs, evmVersion cancun).
- *
- * Usage:
- *   npx hardhat run scripts/verify.js --network sepolia
- */
+// Verify the deployed EquipmentDepositEscrow contract on Etherscan.
 const fs = require("fs");
 const path = require("path");
 const hre = require("hardhat");

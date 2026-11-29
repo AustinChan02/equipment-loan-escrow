@@ -3,31 +3,12 @@ pragma solidity 0.8.35;
 
 import {IEquipmentDepositEscrow} from "../interfaces/IEquipmentDepositEscrow.sol";
 
-/**
- * @title  EscrowMath
- * @author CHEN, Jieming (21323716) — CSIT5760 individual project
- *
- * @notice Pure validation and basis-point split helpers for {EquipmentDepositEscrow}.
- * @dev    Every function in this library is `internal pure`, so the compiler
- *         inlines it directly into the calling contract bytecode. No external
- *         library deployment or bytecode linking is required, and runtime gas
- *         is identical to inline code while keeping validation and arithmetic
- *         isolated in a single auditable unit.
- */
+// Internal validation and basis-point split helpers (inlined at compile time).
 library EscrowMath {
-    /// @notice Denominator for the borrower-share basis points (100.00 %).
     uint16 internal constant BPS_DENOMINATOR = 10_000;
-
-    /// @notice Smallest gap allowed between two consecutive phase deadlines.
-    /// @dev    Guarantees every actor a non-degenerate reaction window.
     uint40 internal constant MIN_PHASE_INTERVAL = 1 hours;
 
-    /**
-     * @notice Validates all terms of a newly created loan offer.
-     * @dev    Checks are ordered so that each violation raises the most
-     *         specific custom error (e.g. inverted deadlines raise
-     *         {InvalidDeadlineOrder} before spacing is tested).
-     */
+    // Validates participants, deposit, fallback share, and deadline ordering/spacing.
     function validateOfferTerms(
         bytes32 itemId,
         address lender,
@@ -67,13 +48,7 @@ library EscrowMath {
         }
     }
 
-    /**
-     * @notice Splits `deposit` between borrower and lender using basis points.
-     * @dev    The borrower share rounds down and the lender receives the exact
-     *         remainder, guaranteeing `borrowerCredit + lenderCredit == deposit`
-     *         with zero stranded dust. Cannot overflow because `deposit` fits
-     *         in `uint96` (< 2^96) and `borrowerShareBps <= 10_000`.
-     */
+    // Splits deposit using bps; borrower share rounds down and lender gets the remainder (no dust).
     function computeSplit(
         uint256 deposit,
         uint16 borrowerShareBps

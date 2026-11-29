@@ -1,23 +1,5 @@
-/**
- * End-to-end Sepolia demonstration.
- *
- * Plays all three roles with three *distinct* externally owned accounts:
- *   - the funded deployer key from .env acts as the lender,
- *   - two ephemeral wallets are generated at runtime and funded from the
- *     deployer so that the borrower and referee are genuinely separate
- *     accounts. Ephemeral keys never touch the repository.
- *
- * Three loans are exercised:
- *   Loan 1  confirmed return  -> full refund to the borrower
- *   Loan 2  open dispute      -> referee ruling, both parties withdraw
- *   Loan 3  never funded      -> timeout expiry with zero credit
- *
- * Every transaction hash, block number and gas figure is written to
- * deployment/sepolia-demo-log.json and deployment/sepolia-demo-log.md.
- *
- * Usage:
- *   npx hardhat run scripts/demo.js --network sepolia
- */
+// End-to-end Sepolia demo using three distinct EOAs (lender, borrower, referee).
+// Exercises confirmed return, referee ruling, and unfunded timeout expiry.
 const fs = require("fs");
 const path = require("path");
 const hre = require("hardhat");

@@ -48,11 +48,9 @@ and the resulting credits are recorded on-chain.
 ## 2. Repository layout
 
 ```
-21323716_CHENJIEMING_CSIT5760_FinalProject/
-├── report.pdf                              final report (PDF)
-├── report.docx                             editable source of the report
+equipment-loan-escrow/
 ├── README.md                               this file
-├── package.json                            npm scripts: compile, test, deploy, verify, demo
+├── package.json                            npm scripts: compile, test, coverage, deploy, verify, demo, flatten
 ├── hardhat.config.js                       compiler, networks and Etherscan settings
 ├── .env.example                            template for the secrets (never committed)
 ├── .solhint.json                           lint configuration
@@ -71,27 +69,17 @@ and the resulting credits are recorded on-chain.
 │   ├── 01-creation.test.js                 14 offer-creation and validation tests
 │   ├── 02-lifecycle.test.js                24 authorized lifecycle tests
 │   ├── 03-boundaries.test.js               30 deadline and timeout tests
-│   ├── 04-security.test.js                 12 withdrawal, reentrancy, cross-loan & accounting tests
-│   └── results/                            captured test, coverage and gas output
-├── scripts/                                deploy.js, verify.js, demo.js (runnable directly)
-├── deployment/
-│   ├── deployment-information.txt          address, hashes, block, compiler settings (written by deploy.js)
-│   ├── deployment-info.json                the same record, machine readable
-│   ├── sepolia-demo-log.md                 every demonstration transaction (written by demo.js)
-│   ├── EquipmentDepositEscrow_flat.sol     import-free flattened copy for Remix
-│   └── scripts/                            mirror of deploy.js, verify.js, demo.js
-├── audit/
-│   ├── security-report.md                  findings, remediation and retest evidence
-│   ├── slither-production.txt              Slither, initial run before F-01 fix
-│   ├── slither-production-retest.txt       Slither, after F-01 fix & modular refactor
-│   ├── slither-full-with-mocks.txt         Slither including test mocks
-│   ├── slither-report.json                 machine-readable Slither output
-│   └── solhint-report.txt                  Solhint output
-├── screenshots/
-│   ├── testing.png                         real test and coverage run
-│   ├── deployment.png                      real Sepolia deployment run (after deploy)
-│   └── verification.png                    real Etherscan verification run (after verify)
-└── assets/                                 architecture, state-machine, and dispute-sequence diagrams
+│   └── 04-security.test.js                 12 withdrawal, reentrancy, cross-loan & accounting tests
+├── scripts/
+│   ├── deploy.js                           Sepolia / network deployment script
+│   ├── verify.js                           Etherscan verification script
+│   └── demo.js                             end-to-end three-role Sepolia demonstration script
+└── deployment/
+    ├── deployment-information.txt          address, hashes, block, compiler settings (written by deploy.js)
+    ├── deployment-info.json                the same record, machine readable
+    ├── sepolia-demo-log.md                 every demonstration transaction (written by demo.js)
+    ├── sepolia-demo-log.json               machine-readable demonstration log (written by demo.js)
+    └── EquipmentDepositEscrow_flat.sol     import-free flattened copy for Remix
 ```
 
 *(Note: Hardhat uses `test/` rather than `tests/` by convention so `npx hardhat test` works out of the box after unzipping.)*
@@ -185,10 +173,6 @@ File                          |  % Stmts | % Branch |  % Funcs |  % Lines |
   EscrowMath.sol              |      100 |      100 |      100 |      100 |
 ```
 
-Full outputs are stored in [`test/results/test-output.txt`](test/results/test-output.txt),
-[`test/results/coverage-report.txt`](test/results/coverage-report.txt) and
-[`test/results/gas-report.txt`](test/results/gas-report.txt).
-
 The suite covers:
 
 * **positive flows** — confirmed return, referee ruling, and all four timeout paths;
@@ -204,7 +188,6 @@ The suite covers:
 npx hardhat run scripts/deploy.js --network sepolia
 npx hardhat run scripts/verify.js --network sepolia
 npx hardhat run scripts/demo.js   --network sepolia   # optional live demonstration
-python3 scripts/update_readme.py                      # updates table below & §9.1 address
 ```
 
 `deploy.js` writes `deployment/deployment-info.json` and
@@ -230,6 +213,8 @@ hash, block number, deployer, gas used, and the full compiler configuration.
 The demonstration logged 18 confirmed Sepolia transactions; the full table is in
 [`deployment/sepolia-demo-log.md`](deployment/sepolia-demo-log.md).
 <!-- DEPLOYMENT:END -->
+
+*(Note: live Sepolia deployment gas — 10,859,151 — reflects current Sepolia protocol gas pricing and is higher than Hardhat's local `cancun` gas-reporter simulation of 1,556,595 gas.)*
 
 ### 7.2 Live demonstration transactions
 
@@ -365,8 +350,7 @@ problem the escrow is meant to remove.
 
 ## 12. Security considerations
 
-Full detail is in [`audit/security-report.md`](audit/security-report.md);
-raw tool outputs are in `audit/`. Summary:
+Summary of on-chain security controls:
 
 | Control | Implementation |
 | --- | --- |

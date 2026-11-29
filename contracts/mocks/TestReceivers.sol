@@ -3,8 +3,7 @@ pragma solidity 0.8.35;
 
 import {EquipmentDepositEscrow} from "../EquipmentDepositEscrow.sol";
 
-/// @dev Test-only borrower that tries to re-enter {EquipmentDepositEscrow-withdraw}
-///      from inside the ETH-receiving hook. Used by the reentrancy tests.
+// Mock borrower that attempts reentrancy during withdraw.
 contract ReentrantBorrower {
     EquipmentDepositEscrow public immutable escrow;
     uint256 public loanId;
@@ -46,8 +45,7 @@ contract ReentrantBorrower {
     }
 }
 
-/// @dev Test-only claimant that refuses Ether until the switch is flipped.
-///      Models a party whose wallet cannot receive a push payment.
+// Mock receiver that rejects incoming ETH until toggled off.
 contract RejectingReceiver {
     EquipmentDepositEscrow public immutable escrow;
     uint256 public loanId;
@@ -82,8 +80,7 @@ contract RejectingReceiver {
     }
 }
 
-/// @dev Test-only helper that pushes Ether into the escrow without calling it,
-///      modelling a forced send (e.g. a pre-Cancun `selfdestruct`).
+// Mock helper that force-sends ETH via selfdestruct.
 contract ForcedEtherSender {
     constructor() payable {}
 
