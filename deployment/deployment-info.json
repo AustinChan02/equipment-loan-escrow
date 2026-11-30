@@ -2,13 +2,13 @@
   "contractName": "EquipmentDepositEscrow",
   "network": "sepolia",
   "chainId": "11155111",
-  "address": "0x3A8F7a30430F14b0A4687709ABD5E1B8Bf091d9F",
+  "address": "0x579cB806edd4FD04548A62c858C8C3Ef60aA1b8B",
   "deployer": "0xc44527c1020bFc6c05496F4f554Bb9e286dF3aBC",
-  "transactionHash": "0xd36f95b361828cf93f506f908f8ce5ba4d9032f32c64aef1ec361d7f1bf9adde",
-  "blockNumber": 12223914,
-  "blockTimestamp": "2026-11-27T14:36:00.000Z",
+  "transactionHash": "0x3ce9afd0423c0ce4ddd47721d4d87847432a099fd6e30c8fb25a02b79ffce447",
+  "blockNumber": 12242417,
+  "blockTimestamp": "2026-11-30T08:35:00.000Z",
   "gasUsed": "10859151",
-  "gasPriceGwei": "0.000000015",
+  "gasPriceGwei": "0.000000009",
   "compiler": {
     "version": "0.8.35",
     "optimizer": {
@@ -19,7 +19,7 @@
   },
   "openzeppelinVersion": "5.7.0",
   "hardhatVersion": "2.29.2",
-  "etherscanUrl": "https://sepolia.etherscan.io/address/0x3A8F7a30430F14b0A4687709ABD5E1B8Bf091d9F",
+  "etherscanUrl": "https://sepolia.etherscan.io/address/0x579cB806edd4FD04548A62c858C8C3Ef60aA1b8B",
   "bytecodeSize": 6745,
-  "deployedAt": "2026-11-27T14:36:01.108Z"
+  "deployedAt": "2026-11-30T08:35:01.816Z"
 }
